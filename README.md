@@ -145,9 +145,10 @@ X = pd.DataFrame(
 
 y = pd.Series([0, 0, 1, 1, 0, 1], name="target")
 
-# 1) Boruta — remove irrelevant features
+# 1) Boruta: remove irrelevant features
+cat_features = ["city", "segment"]
 boruta = BorutaCatBoost(
-    cat_features=["city", "segment"],
+    cat_features=cat_features,
     max_iter=30,
     correction_method="bonferroni",
     random_state=42,
@@ -156,19 +157,23 @@ boruta.fit(X, y)
 X_sel = boruta.transform(X)
 print("Boruta selected:", boruta.get_feature_names_out())
 
-# 2) VIF — remove redundant features
-vif = CatBoostVIF(cat_features=["city", "segment"], threshold=5.0, random_state=42)
+# 2) VIF: remove redundant features
+cat_features = [col for col in cat_features if col in X_sel.columns]
+vif = CatBoostVIF(cat_features=cat_features, threshold=5.0, random_state=42)
 vif_result = vif.fit_eliminate(X_sel)
 X_sel = X_sel[vif_result.selected_features]
 print("VIF retained:", vif_result.selected_features)
 
-# 3) RFE — select top-N features
-rfe = CatBoostRFE(n_features_to_select=2, cat_features=["city", "segment"], random_state=42)
+# 3) RFE: select top-N features
+cat_features = [col for col in cat_features if col in X_sel.columns]
+rfe = CatBoostRFE(n_features_to_select=2, cat_features=cat_features, random_state=42)
 rfe.fit(X_sel, y)
 X_final = rfe.transform(X_sel)
 print("RFE selected:", rfe.get_feature_names_out())
 print("Final features:", list(X_final.columns))
 ```
+
+`X` and `y` must have the same row index in the same order. If you shuffled `y` independently, realign it with `y = y.reindex(X.index)` before fitting.
 
 ---
 

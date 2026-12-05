@@ -107,7 +107,7 @@ def validate_target(
     y : pd.Series
         Target variable.
     X : pd.DataFrame
-        Feature matrix (for length matching).
+        Feature matrix. Its index must match y in the same order.
     caller : str
         Name of the calling module for clearer error messages.
     """
@@ -121,6 +121,12 @@ def validate_target(
     if len(y) != len(X):
         raise ValueError(
             f"{prefix}Length mismatch: X has {len(X)} rows but y has {len(y)} elements."
+        )
+
+    if not X.index.equals(y.index):
+        raise ValueError(
+            f"{prefix}X and y must have the same index in the same order. "
+            "Align y to X before fitting, for example with y.reindex(X.index)."
         )
 
     if y.nunique(dropna=True) < 2:

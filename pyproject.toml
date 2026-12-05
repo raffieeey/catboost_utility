@@ -34,6 +34,7 @@ exclude = ["*.tests*"]
 
 [tool.pytest.ini_options]
 testpaths = [
+    "tests",
     "catboost_utility/vif_catboost/tests",
     "catboost_utility/boruta_catboost/tests",
     "catboost_utility/rfe_catboost/tests",

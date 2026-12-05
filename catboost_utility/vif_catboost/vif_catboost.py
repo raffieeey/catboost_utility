@@ -117,7 +117,7 @@ class CatBoostVIF:
                 max_vif_row["feature"],
             )
 
-            if float(max_vif_row["vif"]) <= self.threshold:
+            if float(max_vif_row["vif"]) <= self.threshold or X_current.shape[1] == 1:
                 break
 
             drop_col = str(max_vif_row["feature"])
@@ -135,6 +135,7 @@ class CatBoostVIF:
             current_cats = filter_cat_features(current_cats, X_current.columns)
 
             if X_current.shape[1] < 2:
+                vif_table = self._compute_all_vif(X_current, current_cats)
                 warnings.warn(
                     "Only 1 feature remaining - stopping elimination.",
                     UserWarning,
@@ -224,6 +225,9 @@ class CatBoostVIF:
         y = X[target_col]
         X_pred = X.drop(columns=[target_col])
         pred_cats = filter_cat_features(cat_names, X_pred.columns)
+
+        if X_pred.shape[1] == 0:
+            return self._no_signal_result(target_col, is_categorical)
 
         if is_categorical and y.nunique(dropna=True) > self.max_target_cardinality:
             warnings.warn(
