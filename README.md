@@ -10,13 +10,7 @@ This project focuses on one core problem: most classical feature-selection tools
 - VIF-style multicollinearity analysis that works on mixed numeric + categorical data.
 - RFE (Recursive Feature Elimination) with CatBoost importance ranking.
 
-Current release: `v0.2.0`
-
-Implemented modules:
-
-- `BorutaCatBoost`
-- `CatBoostVIF`
-- `CatBoostRFE`
+Use `compare_selections` to see which features survive across training folds and which vary from run to run.
 
 ---
 
@@ -95,8 +89,10 @@ In short:
 ### Install from PyPI
 
 ```bash
-pip install catboost-utility
+python -m pip install --upgrade catboost-utility
 ```
+
+The [PyPI release history](https://pypi.org/project/catboost-utility/#history) lists published versions. `compare_selections` requires version 0.3.0 or later.
 
 ### Local editable install (development)
 
@@ -174,6 +170,33 @@ print("Final features:", list(X_final.columns))
 ```
 
 `X` and `y` must have the same row index in the same order. If you shuffled `y` independently, realign it with `y = y.reindex(X.index)` before fitting.
+
+---
+
+## Which features survive a different training sample?
+
+In the [credit-risk example](https://github.com/raffieeey/catboost_utility/blob/main/examples/credit_risk_stability.py), RFE picks five of twenty predictors on each training fold. With CatBoost 1.2.10, only `status` and `duration` made all five shortlists. `amount` made four and `other_installment_plans` made one. The model seed and feature budget stayed fixed; only the training rows changed.
+
+Run the example from the repository root after installing the package:
+
+```bash
+python examples/credit_risk_stability.py
+```
+
+To compare your own runs, give each `SelectionResult` a name. Boruta and RFE provide `get_selection_result()` after fitting; for VIF use the return value of `fit_eliminate()`.
+
+```python
+from catboost_utility.stability import compare_selections
+
+report = compare_selections({"fold 1": first_result, "fold 2": second_result})
+print(report.summary)             # counts for all three decisions and fraction selected
+print(report.decisions.loc["age"])  # decision in each run for a particular feature
+print(report.pairwise_overlap())  # shared and total distinct selections, and their ratio
+```
+
+Compare runs that started with the same candidate names. A column omitted from a run was never tested, so the helper raises an error rather than counting it as rejected. Tentative decisions count toward the number of runs, but not toward the number selected. Pairwise overlap is undefined (`NaN`) if neither run selected anything.
+
+These frequencies describe the runs you supplied. They are not probabilities of relevance or a measure of predictive accuracy. For grouped or time-ordered data, use splits that respect the groups or dates instead of copying the example's random folds.
 
 ---
 
@@ -303,8 +326,6 @@ Current `correction_method` options in this project:
 - `bonferroni`
 - `bh` (Benjamini-Hochberg)
 
-There are no other correction methods implemented in `v0.2.0`.
-
 #### How to choose between them
 
 `bonferroni`:
@@ -331,7 +352,7 @@ Use when:
 - discovery/recall matters,
 - you can tolerate some false positives in exchange for better sensitivity.
 
-#### Why only these two in v0.2.0?
+#### Why these two methods?
 
 They provide a strong practical pair:
 
@@ -480,7 +501,7 @@ VIF is a redundancy diagnostic, not a direct relevance-to-target test.
 - It does not mean the feature is useless for your final target task.
 - Best practice: combine VIF (redundancy reduction) with target-aware selection (for example Boruta).
 
-### Why this is robust
+### How VIF scores are calculated and bounded
 
 - Uses out-of-fold (`scoring_method="oof"`) or holdout validation, not in-sample fit.
 - Explicit `R^2` clamping:
@@ -552,7 +573,7 @@ CatBoostVIF(
 ### Why use this instead of sklearn RFE?
 
 - sklearn's RFE requires an estimator with a `coef_` or `feature_importances_` attribute. CatBoost's native importance types work directly.
-- No manual encoding needed for categorical features — CatBoost handles them natively through its Pool API.
+- CatBoost handles categorical features through its Pool API without manual encoding.
 - Works for both classification and regression tasks.
 - Supports float `step` (remove a fraction of remaining features per iteration) and float `n_features_to_select` (select a percentage of features).
 - Per-iteration importance history with within-iteration rankings for full auditability.
@@ -682,14 +703,14 @@ print(rfe.importance_history_.head())
 - `transform()` checks that required training columns are present.
 - Supports both classification and regression tasks.
 - Accepts numpy integer types (`np.int64`, etc.) for `n_features_to_select` and `step`.
-- Handles misaligned indices between X and y during null-target filtering.
+- Rejects mismatched or reordered target indices before filtering null targets.
 
 ---
 
 ## Performance notes
 
 - VIF is computationally expensive: one model per feature per iteration.
-- OOF scoring is more robust than holdout but slower.
+- OOF scoring depends less on any single split than holdout, but takes longer.
 - Boruta runtime scales with `max_iter * n_features`.
 - RFE runtime scales with the number of elimination rounds (at most `n_features` iterations).
 - Start with smaller CatBoost settings for exploration:
@@ -743,10 +764,10 @@ python -m pytest catboost_utility/boruta_catboost/tests catboost_utility/vif_cat
 
 ## Roadmap
 
-Planned post-v0.2.0 modules include:
+Planned modules include:
 
 - permutation importance utilities
-- stability selection
+- automated resampling for stability selection
 - calibration and threshold optimization
 - interaction discovery
 - OOF meta-feature generation

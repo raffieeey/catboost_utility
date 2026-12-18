@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import numpy as np
 import pandas as pd
 
 
@@ -13,11 +14,11 @@ class SelectionResult:
 
     Attributes
     ----------
-    selected_features : list[str]
+    selected_features : list of string or integer column labels
         Features that passed selection.
-    rejected_features : list[str]
+    rejected_features : list of string or integer column labels
         Features that were eliminated.
-    tentative_features : list[str]
+    tentative_features : list of string or integer column labels
         Features that were inconclusive (empty for methods like VIF/RFE).
     metrics : pd.DataFrame
         Method-specific metrics table (VIF scores, importance history, etc.).
@@ -27,9 +28,9 @@ class SelectionResult:
         Random seed used for the run.
     """
 
-    selected_features: list[str] = field(default_factory=list)
-    rejected_features: list[str] = field(default_factory=list)
-    tentative_features: list[str] = field(default_factory=list)
+    selected_features: list[str | int | np.integer] = field(default_factory=list)
+    rejected_features: list[str | int | np.integer] = field(default_factory=list)
+    tentative_features: list[str | int | np.integer] = field(default_factory=list)
     metrics: pd.DataFrame = field(default_factory=pd.DataFrame)
     config: dict = field(default_factory=dict)
     random_state: int | None = None

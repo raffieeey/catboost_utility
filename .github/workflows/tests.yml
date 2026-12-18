@@ -4,44 +4,78 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Require a matching release tag on main
+        if: github.ref_type == 'tag'
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "Tag must match v$version"; exit 1; }
+      - name: Build the wheel from the source distribution
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
   test:
+    needs: build
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.12"]
+        python-version: ['3.9', '3.12']
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Build wheel
-        run: |
-          python -m pip install build
-          python -m build --wheel
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions
+          path: dist
       - name: Install wheel
         run: |
           python -m venv "$RUNNER_TEMP/wheel-venv"
           "$RUNNER_TEMP/wheel-venv/bin/python" -m pip install dist/*.whl pytest
-      - name: Test installed wheel
+      - name: Test installed wheel outside the checkout
         env:
-          PYTHONPATH: ""
+          PYTHONPATH: ''
         run: |
-          mkdir -p "$RUNNER_TEMP/wheel-tests"
-          cp catboost_utility/boruta_catboost/tests/test_boruta_catboost.py \
-             catboost_utility/vif_catboost/tests/test_vif_catboost.py \
-             catboost_utility/rfe_catboost/tests/test_rfe_catboost.py \
-             tests/test_selection_regressions.py \
-             "$RUNNER_TEMP/wheel-tests/"
+          mkdir "$RUNNER_TEMP/wheel-tests"
+          cp catboost_utility/*/tests/test_*.py "$RUNNER_TEMP/wheel-tests/"
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/wheel-venv/bin/python" -c \
-            'import sys; from pathlib import Path; import catboost_utility; assert Path(sys.prefix).resolve() in Path(catboost_utility.__file__).resolve().parents'
-          "$RUNNER_TEMP/wheel-venv/bin/python" -m pytest \
-            "$RUNNER_TEMP/wheel-tests" \
-            "$GITHUB_WORKSPACE/tests/test_readme.py" \
+          wheel_python="$RUNNER_TEMP/wheel-venv/bin/python"
+          "$wheel_python" -m pip check
+          "$wheel_python" - <<'PY'
+          import sys
+          from importlib.metadata import version
+          from pathlib import Path
+          import catboost_utility as pkg
+
+          assert Path(sys.prefix).resolve() in Path(pkg.__file__).resolve().parents
+          assert pkg.__version__ == version("catboost-utility")
+          PY
+          "$wheel_python" -m pytest wheel-tests "$GITHUB_WORKSPACE/tests" \
             --import-mode=importlib --rootdir="$RUNNER_TEMP" -q

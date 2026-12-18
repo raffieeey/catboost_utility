@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "catboost-utility"
-version = "0.2.0"
-description = "CatBoost-based feature selection utilities with native categorical support (VIF, Boruta, RFE, and more)"
+version = "0.3.0"
+description = "Feature selection and stability comparisons for mixed numeric and categorical data using CatBoost"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 requires-python = ">=3.9"
 dependencies = [
     "catboost>=1.0",
@@ -17,6 +17,11 @@ dependencies = [
     "joblib>=1.0",
     "scikit-learn>=1.0",
 ]
+
+[project.urls]
+Documentation = "https://github.com/raffieeey/catboost_utility#readme"
+Source = "https://github.com/raffieeey/catboost_utility"
+Issues = "https://github.com/raffieeey/catboost_utility/issues"
 
 [project.optional-dependencies]
 progress = ["tqdm>=4.60"]
